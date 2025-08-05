@@ -1,1 +1,273 @@
+<!DOCTYPE html>
+<html lang="ar">
 
+<head>
+    <meta charset="UTF-8">
+    <title>لعبة المربعات</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: sans-serif;
+            background: #000 url('https://images.chesscomfiles.com/uploads/v1/images_users/tiny_mce/SamCopeland/phpAyLC7m.png') center/cover no-repeat fixed;
+            color: white;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 20px 0;
+            font-size: 2em;
+            background: linear-gradient(to right, #00ffcc, #00ffff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        #container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            gap: 40px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        #board {
+            display: grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-template-rows: repeat(8, 60px);
+            border: 3px solid #00ffc8;
+            box-shadow: 0 0 20px #00ffc8;
+        }
+
+        .square {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .light {
+            background: #f0d9b5;
+        }
+
+        .dark {
+            background: #b58863;
+        }
+
+        .highlight {
+            position: relative;
+            z-index: 1;
+            box-shadow: 0 0 15px 5px yellow;
+            animation: glow 1s infinite ease-in-out;
+        }
+
+        @keyframes glow {
+            0% {
+                box-shadow: 0 0 5px 2px yellow;
+            }
+
+            50% {
+                box-shadow: 0 0 15px 6px red;
+            }
+
+            100% {
+                box-shadow: 0 0 5px 2px yellow;
+            }
+        }
+
+        #pawnBox {
+            width: 80px;
+            height: 80px;
+            border: 2px solid #00ffc8;
+            border-radius: 10px;
+            box-shadow: 0 0 10px #00ffc8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.4);
+        }
+
+        #pawnImage {
+            width: 60px;
+            height: 60px;
+            object-fit: contain;
+            filter: drop-shadow(0 0 6px #00ffc8);
+        }
+
+        input {
+            padding: 10px;
+            font-size: 1.2em;
+            margin-top: 15px;
+        }
+
+        #info {
+            margin-top: 15px;
+            font-size: 1.2em;
+        }
+
+        #colorDot {
+            display: inline-block;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin-left: 5px;
+        }
+
+        #retryBtn {
+            display: none;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: #00ffc8;
+            border: none;
+            font-size: 1em;
+            cursor: pointer;
+        }
+
+        #feedback {
+            margin-top: 10px;
+            font-size: 1.2em;
+            min-height: 1.4em;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>🎯 احفظ المربعات</h1>
+
+    <div id="info">
+        اللون: <span id="colorName"></span>
+        <span id="colorDot"></span>
+        <br>⏳ <span id="timer">60</span> ثانية
+        <br>✅ السكور: <span id="score">0</span>
+        <br>🔎 مستواك: <span id="level">--</span>
+    </div>
+
+    <div id="container">
+        <div id="board"></div>
+        <div id="pawnBox">
+            <img id="pawnImage" src="" alt="البيدق" />
+        </div>
+    </div>
+
+    <input type="text" id="answer" placeholder="اكتب المربع واضغط Enter" autofocus />
+    <div id="feedback"></div>
+    <button id="retryBtn" onclick="location.reload()">🔁 جرب تاني</button>
+
+    <script>
+        const board = document.getElementById("board");
+        const input = document.getElementById("answer");
+        const feedback = document.getElementById("feedback");
+        const timerEl = document.getElementById("timer");
+        const scoreEl = document.getElementById("score");
+        const levelEl = document.getElementById("level");
+        const colorName = document.getElementById("colorName");
+        const colorDot = document.getElementById("colorDot");
+        const retryBtn = document.getElementById("retryBtn");
+        const pawnImg = document.getElementById("pawnImage");
+
+        const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        let currentSquare = '';
+        let score = 0;
+        let time = 60;
+        let tries = 0;
+        let whiteView = true;
+
+        function getSquareName(row, col) {
+            if (whiteView) {
+                return files[col] + (8 - row);
+            } else {
+                return files[7 - col] + (row + 1);
+            }
+        }
+
+        function drawBoard() {
+            board.innerHTML = '';
+            for (let i = 0; i < 8; i++) {
+                for (let j = 0; j < 8; j++) {
+                    const square = document.createElement("div");
+                    square.className = "square " + ((i + j) % 2 === 0 ? "light" : "dark");
+                    square.dataset.name = getSquareName(i, j).toLowerCase();
+                    board.appendChild(square);
+                }
+            }
+        }
+
+        function updatePawnImage() {
+            pawnImg.src = whiteView
+                ? "https://images.chesscomfiles.com/chess-themes/pieces/neo/150/wp.png"
+                : "https://images.chesscomfiles.com/chess-themes/pieces/neo/150/bp.png";
+        }
+
+
+        function showColor() {
+            colorName.textContent = whiteView ? 'أبيض' : 'أسود';
+            colorDot.style.background = whiteView ? 'white' : 'black';
+            updatePawnImage();
+        }
+
+        function pickSquare() {
+            const all = document.querySelectorAll(".square");
+            all.forEach(sq => sq.classList.remove("highlight"));
+
+            const rand = Math.floor(Math.random() * all.length);
+            const picked = all[rand];
+            currentSquare = picked.dataset.name;
+            picked.classList.add("highlight");
+
+            tries++;
+            if (tries % 5 === 0) {
+                whiteView = !whiteView;
+                drawBoard();
+                showColor();
+                setTimeout(pickSquare, 200); // استنى لحظة بعد تغيير الرؤية
+                return;
+            }
+        }
+
+        function handleInput(e) {
+            if (e.key !== 'Enter') return;
+            const val = input.value.toLowerCase().trim();
+            if (val === currentSquare) {
+                score++;
+                feedback.textContent = "✅ صح!";
+                feedback.style.color = "lightgreen";
+            } else {
+                feedback.textContent = `❌ غلط! الصح: ${currentSquare}`;
+                feedback.style.color = "red";
+            }
+            scoreEl.textContent = score;
+            input.value = '';
+            pickSquare();
+        }
+
+        function updateTime() {
+            timerEl.textContent = time;
+            if (time === 0) {
+                clearInterval(timer);
+                input.disabled = true;
+                retryBtn.style.display = 'inline-block';
+                showLevel();
+                feedback.textContent = "🕓 خلص الوقت!";
+                feedback.style.color = "#fff";
+            }
+            time--;
+        }
+
+        function showLevel() {
+            let lvl = "";
+            if (score < 5) lvl = "مبتدئ 🐣";
+            else if (score < 12) lvl = "متوسط 🧠";
+            else lvl = "محترف 🔥";
+            levelEl.textContent = lvl;
+        }
+
+        drawBoard();
+        showColor();
+        pickSquare();
+        const timer = setInterval(updateTime, 1000);
+        input.addEventListener("keydown", handleInput);
+    </script>
+</body>
+
+</html>
